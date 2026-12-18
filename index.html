@@ -4,10 +4,6 @@
 <meta charset="utf-8">
 <title>Korelasi parameter tanah untuk PLAXIS</title>
 <meta name="claude:search" content="Kalkulator geoteknik gaya Contoh 6 buku Plaxis untuk Geoteknik Dasar. Isi tabel parameter design dasar tiap lapisan (gamma, N60, c, phi, PI), hasilnya tabel parameter HSS: E50ref, Eoedref, Eurref, G0ref dan gamma 0.7 dengan metode Ishibashi, Hardin-Benz, dan Darendeli, plus kurva G/G0 dan catatan perhitungan.">
-<meta name="theme-color" content="#0b5cad">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f0f0f0;--panel:#fff;--ink:#1a1a1a;--muted:#616161;--line:#c6c6c6;--head:#e8e8e8;--headink:#1a1a1a;--accent:#0b5cad;--warn:#b3400a;--hl:#e5f1fb;--chrome:#dedede;--zebra:#fafafa;--onacc:#fff;
@@ -176,6 +172,9 @@ code{background:var(--head);padding:1px 5px;border-radius:2px;font-size:12px}
 </div>
 <p class="muted" style="margin:6px 0 0">HSS dan HS dipakai untuk semua lapisan. Soft Soil hanya cocok untuk lempung (λ*, κ* dari Cc dan Cs di tabel Soft Soil), jadi lapisan pasir/kerikil memakai model yang dipilih di kolom "Lapisan non-lempung".</p>
 <div class="bar"><button id="bPm" type="button">Unduh skrip material saja (.py)</button><button id="bPy" type="button">Unduh skrip + borehole &amp; lapisan (.py)</button><button id="bPv" type="button">Lihat skrip</button><span class="msg" id="plmsg"></span></div>
+<div class="bar"><button id="bSm" type="button">Kirim langsung: material saja</button><button id="bSy" type="button">Kirim langsung: borehole &amp; lapisan</button><span class="muted" id="plbr">Jembatan: memeriksa...</span></div>
+<p class="muted" style="margin:6px 0 0">Tombol "Kirim langsung" butuh <b>plaxis_bridge.py</b> menyala di laptop Anda dan server remote scripting PLAXIS aktif. Password PLAXIS wajib diisi di atas.</p>
+<pre id="plout" hidden style="display:none;white-space:pre-wrap;margin-top:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px;max-height:260px;overflow:auto"></pre>
 <textarea id="plt" readonly hidden style="display:none;width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:320px;white-space:pre;margin-top:10px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:8px"></textarea>
 </div>
 
@@ -782,6 +781,30 @@ document.addEventListener('click',e=>{const id=e.target.id;if(id!=='bPy'&&id!=='
  .catch(e=>{if(!pub)throw e;return saveBlob(code,base+'.txt').then(ok=>{m.textContent=ok?'Tampilan ini hanya mengizinkan .txt, jadi tersimpan '+base+'.txt. Ganti ekstensi menjadi .py.':'Dibatalkan.'})})
  .catch(e=>{m.textContent='Gagal menyimpan: '+((e&&e.message)||e)+'. Pakai Lihat skrip lalu salin manual.'})});
 document.addEventListener('change',e=>{if(e.target.id==='plmd'){$('plmt').disabled=e.target.value!=='HSS';$('plns').disabled=e.target.value!=='SS'}});$('plns').disabled=true;
+/* ===== Kirim langsung lewat jembatan lokal (plaxis_bridge.py) ===== */
+const BRIDGE='http://127.0.0.1:8765';
+function brStatus(ok,t){const e=$('plbr');if(!e)return;e.textContent=t;e.style.color=ok?'var(--ok,#1a7f37)':''}
+async function brPing(){
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);
+  const r=await fetch(BRIDGE+'/ping',{signal:c.signal});clearTimeout(t);
+  const d=await r.json();brStatus(true,'Jembatan: menyala (Python '+d.python+')');return true}
+ catch(e){brStatus(false,'Jembatan: tidak terdeteksi. Jalankan plaxis_bridge.py dulu.');return false}}
+async function brRun(onlyMat){
+ const m=$('plmsg'),out=$('plout');m.textContent='';
+ const code=plxGen(onlyMat);if(!code){m.textContent='Belum ada data lapisan.';return}
+ const pw=$('plw').value.trim();if(!pw){m.textContent='Isi kolom Password dari PLAXIS dulu.';return}
+ if(!await brPing()){m.textContent='Jembatan belum menyala.';return}
+ m.textContent='Mengirim ke PLAXIS...';out.style.display='block';out.hidden=false;out.textContent='';
+ const btns=['bSm','bSy'].map($);btns.forEach(x=>x.disabled=true);
+ try{
+  const r=await fetch(BRIDGE+'/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script:code,password:pw})});
+  const d=await r.json();
+  out.textContent=(d.stdout||'')+(d.stderr?'\n[stderr]\n'+d.stderr:'')+(d.error?'\n'+d.error:'');
+  m.textContent=d.ok?'Selesai. Cek model di PLAXIS.':'Gagal. Lihat keluaran di bawah.'}
+ catch(e){m.textContent='Gagal menghubungi jembatan: '+((e&&e.message)||e)}
+ finally{btns.forEach(x=>x.disabled=false)}}
+document.addEventListener('click',e=>{if(e.target.id==='bSm')brRun(true);else if(e.target.id==='bSy')brRun(false)});
+brPing();setInterval(()=>{if(document.visibilityState==='visible'&&$('plx')&&$('plx').offsetParent)brPing()},5000);
 refreshPlx();
 
 {const P=[...document.querySelectorAll('.pg')],T=[...document.querySelectorAll('#tabs a')],N=['Borlog','Parameter','Hasil','Ke PLAXIS','Catatan hitung'];
@@ -821,9 +844,6 @@ document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='esca
 $('fo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{projLoad(JSON.parse(await f.text()));setPN(f.name.replace(/\.json$/i,''));GO(0)}catch(x){alert('File proyek tidak bisa dibuka: '+x.message)}});
 build();render();
-</script>
-<script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 </script>
 </body>
 </html>
