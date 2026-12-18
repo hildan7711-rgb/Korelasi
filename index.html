@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <title>Korelasi parameter tanah untuk PLAXIS</title>
 <meta name="claude:search" content="Kalkulator geoteknik gaya Contoh 6 buku Plaxis untuk Geoteknik Dasar. Isi tabel parameter design dasar tiap lapisan (gamma, N60, c, phi, PI), hasilnya tabel parameter HSS: E50ref, Eoedref, Eurref, G0ref dan gamma 0.7 dengan metode Ishibashi, Hardin-Benz, dan Darendeli, plus kurva G/G0 dan catatan perhitungan.">
+<meta name="theme-color" content="#0b5cad">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f0f0f0;--panel:#fff;--ink:#1a1a1a;--muted:#616161;--line:#c6c6c6;--head:#e8e8e8;--headink:#1a1a1a;--accent:#0b5cad;--warn:#b3400a;--hl:#e5f1fb;--chrome:#dedede;--zebra:#fafafa;--onacc:#fff;
@@ -817,6 +821,9 @@ document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='esca
 $('fo').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{projLoad(JSON.parse(await f.text()));setPN(f.name.replace(/\.json$/i,''));GO(0)}catch(x){alert('File proyek tidak bisa dibuka: '+x.message)}});
 build();render();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
 </script>
 </body>
 </html>
