@@ -168,6 +168,7 @@ code{background:var(--head);padding:1px 5px;border-radius:2px;font-size:12px}
 <label>Warna material<select id="plwr"><option value="1">Otomatis per jenis tanah</option><option value="0">Biarkan PLAXIS memilih</option></select></label>
 <label>Versi PLAXIS<select id="pld"><option value="3D">PLAXIS 3D</option><option value="2D">PLAXIS 2D (plane strain)</option></select></label>
 <label>Port<input id="plp" type="number" value="10000"></label>
+<label>Protokol server<select id="plpr"><option value="https">HTTPS (PLAXIS 2026)</option><option value="auto">Otomatis</option><option value="http">HTTP (PLAXIS lama)</option></select></label>
 <label>Password<input id="plw" type="text" style="text-align:left" placeholder="dari PLAXIS"></label>
 </div>
 <p class="muted" style="margin:6px 0 0">HSS dan HS dipakai untuk semua lapisan. Soft Soil hanya cocok untuk lempung (λ*, κ* dari Cc dan Cs di tabel Soft Soil), jadi lapisan pasir/kerikil memakai model yang dipilih di kolom "Lapisan non-lempung".</p>
@@ -673,7 +674,7 @@ function refreshPlx(){const sel=$('plb');if(!sel)return;const cur=sel.value,L=ex
 {const _a=allSum;allSum=function(){_a();refreshPlx()}}
 function plxGen(onlyMat){
  const L=expList(),b=L[+$('plb').value||0]||L[0];if(!b||!b.L.length)return null;
- const X=bhX(b),D2=$('pld').value==='2D',M=$('plmt').value,MD=$('plmd').value,NS=$('plns').value,port=parseInt($('plp').value)||10000,pw=$('plw').value;
+ const X=bhX(b),D2=$('pld').value==='2D',M=$('plmt').value,MD=$('plmd').value,NS=$('plns').value,port=parseInt($('plp').value)||10000,PR=($('plpr')||{}).value||'https',pw=$('plw').value;
  const n=(v,d=6)=>{v=+v;return isFinite(v)?String(+v.toPrecision(d)):'0'};
  const q=t=>JSON.stringify(String(t));
  const w=parseFloat(b.w),mn={A:'Ishibashi',B:'Hardin',C:'Darendeli'}[M];
@@ -690,7 +691,7 @@ function plxGen(onlyMat){
   return st==='clay'?rgb(91,141,239):st==='fine'?rgb(72,198,222):rgb(190,228,130)};
  const o=[];
  o.push('# -*- coding: utf-8 -*-','# Dibuat dari kalkulator HSS Small Strain. Borehole: '+b.name+', mode: '+MD+(MD==='HSS'?', gamma0.7 metode '+M+' ('+mn+')':'')+', PLAXIS '+(D2?'2D':'3D'),onlyMat?'# MODE MATERIAL SAJA: hanya menambah material ke proyek yang sedang terbuka. Tidak ada new(), borehole, atau lapisan.':'# Satuan: kN, m, kPa. Sumbu z: permukaan = 0, kedalaman negatif.','from plxscripting.easy import *','');
- o.push('# ===================== KONEKSI =====================','PORT     = '+port,'PASSWORD = '+q(pw),'');
+ o.push('# ===================== KONEKSI =====================','PORT     = '+port,'PASSWORD = '+q(pw),'PROTOKOL = '+q(PR)+'   # https, http, atau auto','');
  o.push('# ===================== DATA LAPISAN =====================','# model: HSS = HS small, HS = Hardening Soil, SS = Soft Soil','LAYERS = [');
  X.forEach((x,i)=>{const {l,r}=x,k=mdl(x);
   const nm=(b.name+' - '+(l.n||('Layer '+(i+1)))).replace(/\s+/g,' ').trim();
@@ -763,7 +764,7 @@ function plxGen(onlyMat){
 '    return mat',
 '',
 onlyMat?'# ===================== MATERIAL =====================':'# ===================== MODEL =====================',
-'if not PASSWORD:','    PASSWORD = input("Password server scripting PLAXIS (lihat jendela Configure remote scripting server): ").strip()','s_i, g_i = new_server("localhost", PORT, password=PASSWORD)');
+'if not PASSWORD:','    PASSWORD = input("Password server scripting PLAXIS (lihat jendela Configure remote scripting server): ").strip()','try:','    from plxscripting.connection import Protocol','    _KW = {} if PROTOKOL == "auto" else {"protocol": (Protocol.HTTPS if PROTOKOL == "https" else Protocol.HTTP)}','except Exception:','    _KW = {}  # pustaka PLAXIS lama tidak punya pilihan protokol','s_i, g_i = new_server("localhost", PORT, password=PASSWORD, **_KW)');
  if(!onlyMat){o.push('s_i.new()','',D2?'# --- Soil mode (PLAXIS 2D, plane strain). Lebar model -50 s.d. 50 m, ubah bila perlu ---':'# --- Soil mode ---');
  if(D2)o.push('g_i.SoilContour.initializerectangular(-50, '+n(-X[X.length-1].l.b)+', 50, 0)');
  o.push(D2?'g_i.borehole(0)':'g_i.borehole(0, 0)');
